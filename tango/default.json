@@ -1,0 +1,12 @@
+{
+  "c2": "127.0.0.1:47013",
+  "controls": {
+    "track_select":  {"axis": 0, "type": "step"},
+    "node_select":   {"axis": 3, "type": "step"},
+    "mute_acoustic": {"axis": 4, "type": "switch"},
+    "mute_radar":    {"axis": 5, "type": "switch"},
+    "mute_camera":   {"axis": 6, "type": "switch"},
+    "tak_out":       {"axis": 7, "type": "switch"},
+    "node_toggle":   {"button": 0, "type": "button"}
+  }
+}

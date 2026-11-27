@@ -1,0 +1,22 @@
+[project]
+name = "tango"
+version = "0.1.0"
+description = "Hand controller for ROAREE: TBS Tango 2 over USB"
+requires-python = ">=3.10"
+dependencies = ["pygame>=2.5"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+tango = "tango.__main__:main"
+
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["tango*"]
+
+[tool.setuptools.package-data]
+tango = ["default.json"]
