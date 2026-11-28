@@ -2,6 +2,11 @@
 
 Hand controller for [ROAREE](https://github.com/H4D-Silent-Sentinel/roaree), the Silent Sentinel C2. A TBS Tango 2 plugged into the C2 laptop over USB acts as a joystick; `tango` reads it and sends named controls to ROAREE over UDP (port 47013).
 
+## Requirements
+
+- Python 3.10 or newer. Check with `python3 --version`. All dependencies have prebuilt packages for 3.10–3.14 on macOS, Windows and Linux. The `python3` that comes with macOS (Xcode command-line tools) is 3.9 and will not work; install a current Python from python.org or Homebrew.
+- git: the install command fetches from GitHub.
+
 ## Setup
 
 1. On the Tango 2: plug in USB-C and choose **USB Joystick (HID)** when it asks.
