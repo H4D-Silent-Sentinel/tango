@@ -1,0 +1,11 @@
+{
+  "pursuer": "127.0.0.1:47014",
+  "breakout": 0.25,
+  "sticks": {
+    "roll": {"axis": 0},
+    "pitch": {"axis": 1, "invert": true},
+    "throttle": {"axis": 2},
+    "yaw": {"axis": 3}
+  },
+  "mode": {"axis": 4, "threshold": 0.5}
+}

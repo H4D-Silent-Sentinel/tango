@@ -21,6 +21,8 @@ tango probe                    # display live axes and buttons
 tango                          # send to ROAREE on this machine (127.0.0.1:47013)
 tango --c2 192.168.1.20        # send to ROAREE on another host
 tango --config my-map.json     # use a custom channel map
+tango fly                      # flight sticks + mode switch to the pursuer (127.0.0.1:47014)
+tango fly --pursuer 10.0.0.8   # same, aimed at the on-drone computer
 ```
 
 | Option | Description |
@@ -66,6 +68,31 @@ One JSON object per UDP datagram, default port 47013.
 | `controls` | 1 Hz, and on connect or disconnect | `connected` flag and all switch positions |
 
 ROAREE reports the controller lost after 2.5 s without a message or when `connected` is false, and applies `state` so its mute and TAK settings match the switch positions.
+
+`tango` (the C2 map) and `tango fly` (the pursuer map) are separate processes and separate ports. ROAREE only listens on 47013, so stick reports never change mute or track selection.
+
+## Flight controller (`tango fly`)
+
+`tango fly` is the hand controller for the pursuing drone. It reads the same USB joystick and sends continuous sticks plus the manual/autonomous switch to the pursuer on UDP 47014. It does not drive motors. The Tango 2's Crossfire link still goes straight to the receiver on the aircraft, and that path wins in the air.
+
+Confirm axis numbers with `tango probe`, then edit a copy of `tango/flight.json` if the defaults do not match the radio.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `sticks.roll` | axis 0 | −1..1 |
+| `sticks.pitch` | axis 1, inverted | −1..1 |
+| `sticks.throttle` | axis 2 | axis −1..1 mapped to throttle 0..1 |
+| `sticks.yaw` | axis 3 | −1..1 |
+| `mode` | axis 4, threshold 0.5 | high allows autonomous pursuit |
+| `breakout` | 0.25 | stick deflection at or above this forces manual |
+
+```
+{"v":1,"type":"sticks","src":"tango","t":...,"connected":true,
+ "roll":0.0,"pitch":0.0,"yaw":0.0,"throttle":0.5,
+ "autonomous":false,"override":false,"deflection":0.0}
+```
+
+`autonomous` is true only while the mode switch is high and no stick has broken out. `override` is true when roll, pitch, or yaw deflection reaches `breakout`. An unplugged radio sends `connected: false` and `autonomous: false`.
 
 ## Tests
 

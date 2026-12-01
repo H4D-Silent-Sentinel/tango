@@ -26,6 +26,27 @@ def state_msg(state: dict, connected: bool, t: float | None = None, src: str = "
                        "connected": connected, "state": state}, separators=(",", ":")).encode()
 
 
+def sticks_msg(cmd, t: float | None = None, src: str = "tango") -> bytes:
+    """Flight sticks for the pursuer. One datagram, default UDP port 47014.
+
+    Sent by `tango fly`. ROAREE does not listen on this port.
+    """
+    return json.dumps({
+        "v": SCHEMA_VERSION,
+        "type": "sticks",
+        "src": src,
+        "t": time.time() if t is None else t,
+        "connected": cmd.connected,
+        "roll": round(cmd.roll, 4),
+        "pitch": round(cmd.pitch, 4),
+        "yaw": round(cmd.yaw, 4),
+        "throttle": round(cmd.throttle, 4),
+        "autonomous": cmd.autonomous,
+        "override": cmd.override,
+        "deflection": round(cmd.deflection, 4),
+    }, separators=(",", ":")).encode()
+
+
 class Link:
     def __init__(self, addr: tuple[str, int]):
         self.addr = addr
