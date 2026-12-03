@@ -167,3 +167,35 @@ def test_status_view_reports_loss_once():
     v.tick(6.0)
     assert sum("no status" in line for line in logs) == 1
     assert parse_status(b'{"type":"sticks"}') is None
+
+
+def ra(assist=1.0, **kw):
+    """Reading with the assist switch on axis 6."""
+    base = r(**kw)
+    return Reading(base.axes + [assist], [])
+
+
+def test_assist_lets_the_pilot_fly_without_breaking_out():
+    m = FlightMapper(conf(assist=Axis(6)))
+    m.update(ra(assist=-1.0, mode=-1.0))
+    cmd = m.update(ra(mode=1.0, pitch=-0.8, roll=0.6, throttle=0.5))  # pitch axis inverted: -0.8 = forward
+    assert cmd.assist and not cmd.autonomous and not cmd.latched
+    assert cmd.pitch > 0.7 and cmd.roll > 0.5 and not cmd.override
+    assert m.update(ra(mode=1.0, yaw=0.6)).override  # yaw taken back on that axis
+    assert m.update(ra(mode=1.0)).assist  # still assisting
+
+
+def test_assist_off_with_switch_high_hands_back_and_latches():
+    m = FlightMapper(conf(assist=Axis(6)))
+    m.update(ra(assist=-1.0, mode=-1.0))
+    assert m.update(ra(mode=1.0)).assist
+    off = m.update(ra(assist=-1.0, mode=1.0))
+    assert not off.assist and not off.autonomous and off.latched
+    m.update(ra(assist=-1.0, mode=-1.0))
+    assert m.update(ra(assist=-1.0, mode=1.0)).autonomous  # full autonomy only after a switch cycle
+
+
+def test_assist_needs_the_mode_switch_high():
+    m = FlightMapper(conf(assist=Axis(6)))
+    assert not m.update(ra(mode=-1.0)).assist
+    assert json.loads(sticks_msg(m.update(ra(mode=1.0))))["assist"] is True

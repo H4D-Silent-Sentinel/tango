@@ -47,6 +47,7 @@ def sticks_msg(cmd, t: float | None = None, src: str = "tango") -> bytes:
         "override": cmd.override,
         "deflection": round(cmd.deflection, 4),
         "latched": cmd.latched,
+        "assist": cmd.assist,
     }
     if cmd.standoff_m is not None:
         msg["standoff_m"] = round(cmd.standoff_m, 1)

@@ -17,6 +17,12 @@ Takeover rules (the pilot always wins):
     re-engage;
   * at start-up and after the radio is unplugged the switch must also be
     cycled before autonomy is allowed.
+
+Yaw assist (optional `assist` switch): with the mode switch high and assist on,
+the pilot flies forward, sideways and climb and the pursuer keeps yaw on the
+target. Stick movement is flying here, not a breakout; pushing yaw past
+`breakout` takes yaw back on that axis only. Turning assist off with the mode
+switch still high hands back to the pilot and latches, like a breakout.
 """
 from __future__ import annotations
 
@@ -54,6 +60,8 @@ class FlightConfig:
     standoff: Axis | None = None  # optional knob/slider for the distance to hold from the target
     standoff_min_m: float = 5.0
     standoff_max_m: float = 40.0
+    assist: Axis | None = None  # optional 2-position yaw-assist switch
+    assist_threshold: float = 0.5
 
 
 @dataclass(frozen=True)
@@ -69,6 +77,7 @@ class FlightCommand:
     latched: bool = False  # manual held until the mode switch is cycled
     standoff_m: float | None = None
     seq: int = 0
+    assist: bool = False  # yaw assist: pilot flies, pursuer holds yaw on the target
 
 
 def calibrated(reading: Reading, spec: Axis) -> float:
@@ -99,13 +108,14 @@ class FlightMapper:
         self.conf = conf
         self.latched = True  # the switch must be seen low before autonomy is allowed
         self.armed_throttle: float | None = None
+        self.assisting = False
         self.seq = 0
 
     def update(self, reading: Reading | None) -> FlightCommand:
         self.seq += 1
         c = self.conf
         if reading is None:  # unplugged: manual, and re-arm only after a switch cycle
-            self.latched, self.armed_throttle = True, None
+            self.latched, self.armed_throttle, self.assisting = True, None, False
             return FlightCommand(latched=True, seq=self.seq)
         roll, pitch, yaw = (calibrated(reading, a) for a in (c.roll, c.pitch, c.yaw))
         throttle = (calibrated(reading, c.throttle) + 1.0) / 2.0  # 0 = idle .. 1 = full
@@ -113,14 +123,24 @@ class FlightMapper:
         if not switch_on:
             self.latched, self.armed_throttle = False, None
 
-        throttle_move = 0.0 if self.armed_throttle is None else abs(throttle - self.armed_throttle) * 2.0
-        deflection = max(abs(roll), abs(pitch), abs(yaw), throttle_move)
-        override = deflection >= c.breakout
-        if switch_on and override:
-            self.latched = True
-        autonomous = switch_on and not self.latched
-        if autonomous and self.armed_throttle is None:
-            self.armed_throttle = throttle
+        assist = switch_on and c.assist is not None and calibrated(reading, c.assist) > c.assist_threshold
+        if assist:  # the pilot is flying: stick movement is not a breakout
+            self.assisting, self.armed_throttle = True, None
+            deflection = abs(yaw)
+            override = deflection >= c.breakout  # yaw taken back on that axis only
+            autonomous = False
+        else:
+            if self.assisting and switch_on:  # assist switched off: the pilot's aircraft
+                self.latched = True
+            self.assisting = False
+            throttle_move = 0.0 if self.armed_throttle is None else abs(throttle - self.armed_throttle) * 2.0
+            deflection = max(abs(roll), abs(pitch), abs(yaw), throttle_move)
+            override = deflection >= c.breakout
+            if switch_on and override:
+                self.latched = True
+            autonomous = switch_on and not self.latched
+            if autonomous and self.armed_throttle is None:
+                self.armed_throttle = throttle
 
         standoff = None
         if c.standoff is not None:
@@ -135,9 +155,10 @@ class FlightMapper:
             override=override,
             deflection=deflection,
             connected=True,
-            latched=self.latched and switch_on,
+            latched=self.latched and switch_on and not assist,
             standoff_m=standoff,
             seq=self.seq,
+            assist=assist,
         )
 
 
@@ -177,6 +198,7 @@ def load(path: str | Path | None = None) -> FlightConfig:
         raise ValueError("mode is required")
     cal = raw.get("calibration") or {}
     standoff = raw.get("standoff")
+    assist = raw.get("assist")
     conf = FlightConfig(
         pursuer=parse_addr(raw.get("pursuer", "127.0.0.1:47014"), default_port=47014),
         roll=_parse_axis("roll", sticks["roll"], cal),
@@ -191,6 +213,8 @@ def load(path: str | Path | None = None) -> FlightConfig:
         standoff=_parse_axis("standoff", standoff, cal) if isinstance(standoff, dict) else None,
         standoff_min_m=float((standoff or {}).get("min_m", 5.0)),
         standoff_max_m=float((standoff or {}).get("max_m", 40.0)),
+        assist=_parse_axis("assist", assist, cal) if isinstance(assist, dict) else None,
+        assist_threshold=float((assist or {}).get("threshold", 0.5)),
     )
     if not 0.0 <= conf.deadzone < 0.5 or not 0.0 <= conf.expo <= 1.0:
         raise ValueError("deadzone must be 0..0.5 and expo 0..1")

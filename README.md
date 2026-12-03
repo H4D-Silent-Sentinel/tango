@@ -99,6 +99,7 @@ Let go of the sticks and press Enter, then move every stick to all its limits fo
 | `deadzone` | 0.03 | sticks inside this read 0; the rest is rescaled so full stick is still 1 |
 | `expo` | 0.0 | 0 linear .. 1 fully cubic; softer near center for fine aim |
 | `standoff` | not set | optional `{"axis": N, "min_m": 5, "max_m": 40}`: a knob or slider for the distance the pursuer holds from the target |
+| `assist` | not set | optional `{"axis": N, "threshold": 0.5}`: yaw-assist switch |
 | `calibration` | written by `tango calibrate` | per-axis `center`, `low`, `high` |
 
 ### Takeover rules
@@ -111,6 +112,10 @@ The pilot always wins:
 
 The pursuer applies the same rules on its side.
 
+### Yaw assist
+
+With the mode switch high and the `assist` switch on, you fly forward, sideways and climb, and the pursuer keeps yaw on the target. Stick movement is flying here, not a breakout. Push the yaw stick past `breakout` to turn yourself; let go and the assist takes yaw back. Turning assist off with the mode switch still high hands the drone back to you and latches like a breakout. Full autonomy then needs a switch cycle.
+
 ### Messages
 
 ```
@@ -119,16 +124,16 @@ The pursuer applies the same rules on its side.
  "autonomous":false,"override":false,"deflection":0.0,"latched":false,"standoff_m":15.0}
 ```
 
-`seq` counts up by one per message so the pursuer can drop late or duplicate datagrams. `autonomous` is true only while the mode switch is high, no breakout has happened since it was raised, and the radio is connected. `override` is true while a stick (or the throttle move) is at or past `breakout`. `latched` is true while manual is being held until the switch is cycled. `standoff_m` is present only when a standoff axis is mapped. An unplugged radio sends `connected: false` and `autonomous: false`.
+`seq` counts up by one per message so the pursuer can drop late or duplicate datagrams. `autonomous` is true only while the mode switch is high, no breakout has happened since it was raised, and the radio is connected. `override` is true while a stick (or the throttle move) is at or past `breakout`. `latched` is true while manual is being held until the switch is cycled. `assist` is true while yaw assist is on. `standoff_m` is present only when a standoff axis is mapped. An unplugged radio sends `connected: false` and `autonomous: false`.
 
 The pursuer replies to the sending address with `pursuer_status` at 5 Hz:
 
 ```
 {"v":1,"type":"pursuer_status","t":...,"mode":"autonomous","reason":"tracking",
- "range_m":14.2,"bearing_deg":3.0,"elevation_deg":-1.0,"standoff_m":15.0,"coasting":false}
+ "range_m":14.2,"bearing_deg":3.0,"elevation_deg":-1.0,"standoff_m":15.0,"coasting":false,"yaw_by":null}
 ```
 
-`tango fly` prints mode changes as they happen and the target's range and bearing once a second.
+`tango fly` prints mode changes as they happen and the target's range and bearing once a second. In assist, `yaw_by` says whether the assist or the pilot has yaw.
 
 ## Tests
 

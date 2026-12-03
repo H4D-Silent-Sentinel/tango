@@ -100,7 +100,8 @@ class StatusView:
             self.log("tango fly: target range " + _fmt(s.get("range_m"), ".1f", " m")
                      + " (hold " + _fmt(s.get("standoff_m"), ".0f", " m") + ")"
                      + ", bearing " + _fmt(s.get("bearing_deg"), "+.0f", "°")
-                     + ", elevation " + _fmt(s.get("elevation_deg"), "+.0f", "°"))
+                     + ", elevation " + _fmt(s.get("elevation_deg"), "+.0f", "°")
+                     + (f", yaw by {s['yaw_by']}" if s.get("yaw_by") else ""))
             self.next_line = now + STATUS_EVERY_S
 
 
@@ -118,7 +119,8 @@ def fly(conf: flight.FlightConfig, index: int, src=None, link=None, log=print, s
         if cmd.connected != connected:
             connected = cmd.connected
             log(f"tango fly: controller {'connected: ' + str(src.name) if connected else 'disconnected'}")
-        new_state = "autonomy allowed" if cmd.autonomous else (
+        new_state = "yaw assist: you fly, the pursuer holds yaw on the target" if cmd.assist else \
+            "autonomy allowed" if cmd.autonomous else (
             "manual: flip the mode switch low and back high to re-arm" if cmd.latched else "manual")
         if connected and new_state != state:
             state = new_state
