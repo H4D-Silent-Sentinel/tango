@@ -21,6 +21,7 @@ tango probe                    # display live axes and buttons
 tango                          # send to ROAREE on this machine (127.0.0.1:47013)
 tango --c2 192.168.1.20        # send to ROAREE on another host
 tango --config my-map.json     # use a custom channel map
+tango calibrate                # record stick centers and endpoints (once per radio)
 tango fly                      # flight sticks + mode switch to the pursuer (127.0.0.1:47014)
 tango fly --pursuer 10.0.0.8   # same, aimed at the on-drone computer
 ```
@@ -73,9 +74,19 @@ ROAREE reports the controller lost after 2.5 s without a message or when `connec
 
 ## Flight controller (`tango fly`)
 
-`tango fly` is the hand controller for the pursuing drone. It reads the same USB joystick and sends continuous sticks plus the manual/autonomous switch to the pursuer on UDP 47014. It does not drive motors. The Tango 2's Crossfire link still goes straight to the receiver on the aircraft, and that path wins in the air.
+`tango fly` is the hand controller for the pursuing drone. It reads the same USB joystick and sends continuous sticks, the manual/autonomous switch and the pilot's standoff distance to the pursuer on UDP 47014, and prints what the pursuer reports back. It does not drive motors. The Tango 2's Crossfire link still goes straight to the receiver on the aircraft, and that path wins in the air.
 
 Confirm axis numbers with `tango probe`, then edit a copy of `tango/flight.json` if the defaults do not match the radio.
+
+### Calibration
+
+```sh
+tango calibrate
+```
+
+Let go of the sticks and press Enter, then move every stick to all its limits for 8 seconds. Each stick's resting center and endpoints are saved to `~/.config/tango/flight.json`, which `tango fly` then uses automatically (`--out FILE` to write elsewhere, `--flight-config FILE` to use it). Without calibration a stick that rests slightly off center reads as a small constant input.
+
+### Flight map
 
 | Field | Default | Meaning |
 |---|---|---|
@@ -85,14 +96,39 @@ Confirm axis numbers with `tango probe`, then edit a copy of `tango/flight.json`
 | `sticks.yaw` | axis 3 | −1..1 |
 | `mode` | axis 4, threshold 0.5 | high allows autonomous pursuit |
 | `breakout` | 0.25 | stick deflection at or above this forces manual |
+| `deadzone` | 0.03 | sticks inside this read 0; the rest is rescaled so full stick is still 1 |
+| `expo` | 0.0 | 0 linear .. 1 fully cubic; softer near center for fine aim |
+| `standoff` | not set | optional `{"axis": N, "min_m": 5, "max_m": 40}`: a knob or slider for the distance the pursuer holds from the target |
+| `calibration` | written by `tango calibrate` | per-axis `center`, `low`, `high` |
+
+### Takeover rules
+
+The pilot always wins:
+
+- Roll, pitch or yaw at or past `breakout`, or the throttle moved by `breakout` (on the same −1..1 scale, so 12.5% of its travel) from where it sat when autonomy armed, forces manual.
+- After a breakout, autonomy stays off until the mode switch goes low and back high. Letting go of the sticks never re-engages it.
+- At start-up and after the radio is unplugged, the switch must also be cycled before autonomy is allowed.
+
+The pursuer applies the same rules on its side.
+
+### Messages
 
 ```
-{"v":1,"type":"sticks","src":"tango","t":...,"connected":true,
+{"v":1,"type":"sticks","src":"tango","t":...,"seq":1234,"connected":true,
  "roll":0.0,"pitch":0.0,"yaw":0.0,"throttle":0.5,
- "autonomous":false,"override":false,"deflection":0.0}
+ "autonomous":false,"override":false,"deflection":0.0,"latched":false,"standoff_m":15.0}
 ```
 
-`autonomous` is true only while the mode switch is high and no stick has broken out. `override` is true when roll, pitch, or yaw deflection reaches `breakout`. An unplugged radio sends `connected: false` and `autonomous: false`.
+`seq` counts up by one per message so the pursuer can drop late or duplicate datagrams. `autonomous` is true only while the mode switch is high, no breakout has happened since it was raised, and the radio is connected. `override` is true while a stick (or the throttle move) is at or past `breakout`. `latched` is true while manual is being held until the switch is cycled. `standoff_m` is present only when a standoff axis is mapped. An unplugged radio sends `connected: false` and `autonomous: false`.
+
+The pursuer replies to the sending address with `pursuer_status` at 5 Hz:
+
+```
+{"v":1,"type":"pursuer_status","t":...,"mode":"autonomous","reason":"tracking",
+ "range_m":14.2,"bearing_deg":3.0,"elevation_deg":-1.0,"standoff_m":15.0,"coasting":false}
+```
+
+`tango fly` prints mode changes as they happen and the target's range and bearing once a second.
 
 ## Tests
 
