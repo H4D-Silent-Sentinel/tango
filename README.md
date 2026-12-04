@@ -102,6 +102,7 @@ Let go of the sticks and press Enter, then move every stick to all its limits fo
 | `standoff` | not set | optional `{"axis": N, "min_m": 5, "max_m": 40}`: a knob or slider for the distance the pursuer holds from the target |
 | `assist` | not set | optional `{"axis": N, "threshold": 0.5}`: yaw-assist switch |
 | `kill` | not set | optional `{"axis": N}`: kill switch, sent as RC channel 7 by `tango sitl` |
+| `launch` | not set | optional `{"button": N}` or `{"axis": N}`: each press asks the pursuer to launch (it still needs the mode switch at GUIDED) |
 | `calibration` | written by `tango calibrate` | per-axis `center`, `low`, `high` |
 
 ### Takeover rules

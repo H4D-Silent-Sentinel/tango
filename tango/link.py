@@ -54,6 +54,12 @@ def sticks_msg(cmd, t: float | None = None, src: str = "tango") -> bytes:
     return json.dumps(msg, separators=(",", ":")).encode()
 
 
+def launch_msg(t: float | None = None, src: str = "tango") -> bytes:
+    """Ask the pursuer to launch (it still needs the pilot's mode switch at GUIDED)."""
+    return json.dumps({"v": SCHEMA_VERSION, "type": "launch", "src": src, "t": time.time() if t is None else t},
+                      separators=(",", ":")).encode()
+
+
 def parse_status(data: bytes) -> dict | None:
     """A `pursuer_status` reply from the drone, or None if the datagram is anything else."""
     try:

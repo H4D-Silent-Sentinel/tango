@@ -18,7 +18,7 @@ from pathlib import Path
 from . import config as cfg
 from . import flight
 from .controls import Mapper
-from .link import Link, control_msg, parse_status, state_msg, sticks_msg
+from .link import Link, control_msg, launch_msg, parse_status, state_msg, sticks_msg
 from .source import JoystickSource
 
 RATE_HZ = 100
@@ -112,11 +112,17 @@ def fly(conf: flight.FlightConfig, index: int, src=None, link=None, log=print, s
     link = link or Link(conf.pursuer)
     mapper = flight.FlightMapper(conf)
     view = StatusView(log)
-    connected, state = False, None
+    connected, state, launch_held = False, None, False
     log(f"tango fly: sending sticks to {conf.pursuer[0]}:{conf.pursuer[1]}")
     while not stop():
-        cmd = mapper.update(src.read())
+        reading = src.read()
+        cmd = mapper.update(reading)
         now = time.time()
+        held = flight.launch_pressed(reading, conf)
+        if held and not launch_held:
+            link.send(launch_msg(now))
+            log("tango fly: LAUNCH pressed (the pursuer launches only with the mode switch at GUIDED)")
+        launch_held = held
         if cmd.connected != connected:
             connected = cmd.connected
             log(f"tango fly: controller {'connected: ' + str(src.name) if connected else 'disconnected'}")

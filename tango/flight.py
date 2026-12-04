@@ -64,6 +64,9 @@ class FlightConfig:
     assist_threshold: float = 0.5
     kill: Axis | None = None  # optional kill switch (used by `tango sitl`; on the aircraft it is RC channel 7)
     kill_threshold: float = 0.5
+    launch_button: int | None = None  # optional launch button (tango fly sends a launch request per press)
+    launch_axis: Axis | None = None  # ... or a spring-loaded switch axis
+    launch_threshold: float = 0.5
 
 
 @dataclass(frozen=True)
@@ -80,6 +83,17 @@ class FlightCommand:
     standoff_m: float | None = None
     seq: int = 0
     assist: bool = False  # yaw assist: pilot flies, pursuer holds yaw on the target
+
+
+def launch_pressed(reading: Reading | None, conf: FlightConfig) -> bool:
+    """Whether the mapped launch control is held right now."""
+    if reading is None:
+        return False
+    if conf.launch_button is not None:
+        return conf.launch_button < len(reading.buttons) and bool(reading.buttons[conf.launch_button])
+    if conf.launch_axis is not None:
+        return calibrated(reading, conf.launch_axis) > conf.launch_threshold
+    return False
 
 
 def calibrated(reading: Reading, spec: Axis) -> float:
@@ -202,6 +216,7 @@ def load(path: str | Path | None = None) -> FlightConfig:
     standoff = raw.get("standoff")
     assist = raw.get("assist")
     kill = raw.get("kill")
+    launch = raw.get("launch") if isinstance(raw.get("launch"), dict) else {}
     conf = FlightConfig(
         pursuer=parse_addr(raw.get("pursuer", "127.0.0.1:47014"), default_port=47014),
         roll=_parse_axis("roll", sticks["roll"], cal),
@@ -220,6 +235,9 @@ def load(path: str | Path | None = None) -> FlightConfig:
         assist_threshold=float((assist or {}).get("threshold", 0.5)),
         kill=_parse_axis("kill", kill, cal) if isinstance(kill, dict) else None,
         kill_threshold=float((kill or {}).get("threshold", 0.5)),
+        launch_button=int(launch["button"]) if "button" in launch else None,
+        launch_axis=_parse_axis("launch", launch, cal) if "axis" in launch else None,
+        launch_threshold=float(launch.get("threshold", 0.5)),
     )
     if not 0.0 <= conf.deadzone < 0.5 or not 0.0 <= conf.expo <= 1.0:
         raise ValueError("deadzone must be 0..0.5 and expo 0..1")

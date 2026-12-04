@@ -199,3 +199,23 @@ def test_assist_needs_the_mode_switch_high():
     m = FlightMapper(conf(assist=Axis(6)))
     assert not m.update(ra(mode=-1.0)).assist
     assert json.loads(sticks_msg(m.update(ra(mode=1.0))))["assist"] is True
+
+
+def test_launch_button_sends_one_request_per_press():
+    sent, logs = [], []
+    presses = iter([Reading([0.0] * 6, [False]), Reading([0.0] * 6, [True]), Reading([0.0] * 6, [True]),
+                    Reading([0.0] * 6, [False]), Reading([0.0] * 6, [True])])
+
+    class Src:
+        name = "TBS Tango 2"
+        def read(self):
+            return next(presses, Reading([0.0] * 6, [False]))
+
+    class Link:
+        def send(self, d):
+            sent.append(json.loads(d))
+
+    n = iter(range(5))
+    fly(conf(launch_button=0), 0, src=Src(), link=Link(), log=logs.append, stop=lambda: next(n, None) is None)
+    assert [m["type"] for m in sent].count("launch") == 2
+    assert flight.load().launch_button is None  # off unless mapped
