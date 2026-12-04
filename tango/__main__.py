@@ -5,6 +5,7 @@
   python -m tango probe               # show live axes and buttons, to build the map
   python -m tango fly                 # send flight sticks to the pursuer
   python -m tango calibrate           # record stick centers and endpoints for `fly`
+  python -m tango sitl                # fly ArduPilot's simulator with the Tango (RC into UDP 5501)
 """
 from __future__ import annotations
 
@@ -170,7 +171,7 @@ def calibrate(conf_path, index: int, out: Path, src=None, ask=input, log=print, 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     ap = argparse.ArgumentParser(prog="tango", description=__doc__.splitlines()[0])
-    ap.add_argument("command", nargs="?", choices=["run", "probe", "fly", "calibrate"], default="run")
+    ap.add_argument("command", nargs="?", choices=["run", "probe", "fly", "calibrate", "sitl"], default="run")
     ap.add_argument("--config", help="channel map JSON (default: tango/default.json)")
     ap.add_argument("--c2", help="C2 address host[:port], overrides the config")
     ap.add_argument("--flight-config", help="flight channel map JSON (default: ~/.config/tango/flight.json "
@@ -178,6 +179,7 @@ def main(argv=None):
     ap.add_argument("--out", help="where `calibrate` writes (default ~/.config/tango/flight.json)")
     ap.add_argument("--pursuer", help="pursuer address host[:port] for `fly` (default 127.0.0.1:47014)")
     ap.add_argument("--index", type=int, default=0, help="which joystick, if several are plugged in")
+    ap.add_argument("--sitl", help="SITL radio input host[:port] for `sitl` (default 127.0.0.1:5501)")
     a = ap.parse_args(argv)
     try:
         if a.command == "probe":
@@ -186,6 +188,12 @@ def main(argv=None):
         if a.command == "calibrate":
             calibrate(flight_path, a.index, Path(a.out).expanduser() if a.out else flight.USER_CONFIG)
             return
+        if a.command == "sitl":
+            from . import sitl
+            fconf = flight.load(flight_path)
+            addr = cfg.parse_addr(a.sitl, default_port=5501) if a.sitl else sitl.SITL_RC
+            print(f"tango sitl: flight map {flight_path or 'built-in (uncalibrated)'}")
+            return sitl.run(fconf, JoystickSource(a.index), addr)
         if a.command == "fly":
             fconf = flight.load(flight_path)
             if a.pursuer:

@@ -24,6 +24,7 @@ tango --config my-map.json     # use a custom channel map
 tango calibrate                # record stick centers and endpoints (once per radio)
 tango fly                      # flight sticks + mode switch to the pursuer (127.0.0.1:47014)
 tango fly --pursuer 10.0.0.8   # same, aimed at the on-drone computer
+tango sitl                     # fly ArduPilot's simulator with the Tango (RC into UDP 5501)
 ```
 
 | Option | Description |
@@ -100,6 +101,7 @@ Let go of the sticks and press Enter, then move every stick to all its limits fo
 | `expo` | 0.0 | 0 linear .. 1 fully cubic; softer near center for fine aim |
 | `standoff` | not set | optional `{"axis": N, "min_m": 5, "max_m": 40}`: a knob or slider for the distance the pursuer holds from the target |
 | `assist` | not set | optional `{"axis": N, "threshold": 0.5}`: yaw-assist switch |
+| `kill` | not set | optional `{"axis": N}`: kill switch, sent as RC channel 7 by `tango sitl` |
 | `calibration` | written by `tango calibrate` | per-axis `center`, `low`, `high` |
 
 ### Takeover rules
@@ -134,6 +136,12 @@ The pursuer replies to the sending address with `pursuer_status` at 5 Hz:
 ```
 
 `tango fly` prints mode changes as they happen and the target's range and bearing once a second. In assist, `yaw_by` says whether the assist or the pilot has yaw.
+
+## Flying the simulator (`tango sitl`)
+
+`tango sitl` reads the Tango 2 over USB and sends its channels into ArduPilot's simulator (SITL) radio input, UDP 5501, 50 times a second. The order is the one the drone's Crossfire receiver gives the flight controller: 1 roll, 2 pitch, 3 throttle, 4 yaw, 5 mode switch, 7 kill switch. PWM runs 1000–2000 us around 1500. Pitch forward lowers channel 2 (ArduPilot's convention). The mode switch is sent as three positions (1000 / 1500 / 2000 = LOITER / ALT_HOLD / GUIDED with the chaser's FC setup). Unplugging the radio stops the stream, like switching the transmitter off.
+
+Start the simulator with `python scripts/sitl/fly.py` in drone-backend (`--chaser` to add the chaser), then run `tango sitl` and fly. Uses the same flight map and calibration as `tango fly`.
 
 ## Tests
 

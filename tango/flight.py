@@ -62,6 +62,8 @@ class FlightConfig:
     standoff_max_m: float = 40.0
     assist: Axis | None = None  # optional 2-position yaw-assist switch
     assist_threshold: float = 0.5
+    kill: Axis | None = None  # optional kill switch (used by `tango sitl`; on the aircraft it is RC channel 7)
+    kill_threshold: float = 0.5
 
 
 @dataclass(frozen=True)
@@ -199,6 +201,7 @@ def load(path: str | Path | None = None) -> FlightConfig:
     cal = raw.get("calibration") or {}
     standoff = raw.get("standoff")
     assist = raw.get("assist")
+    kill = raw.get("kill")
     conf = FlightConfig(
         pursuer=parse_addr(raw.get("pursuer", "127.0.0.1:47014"), default_port=47014),
         roll=_parse_axis("roll", sticks["roll"], cal),
@@ -215,6 +218,8 @@ def load(path: str | Path | None = None) -> FlightConfig:
         standoff_max_m=float((standoff or {}).get("max_m", 40.0)),
         assist=_parse_axis("assist", assist, cal) if isinstance(assist, dict) else None,
         assist_threshold=float((assist or {}).get("threshold", 0.5)),
+        kill=_parse_axis("kill", kill, cal) if isinstance(kill, dict) else None,
+        kill_threshold=float((kill or {}).get("threshold", 0.5)),
     )
     if not 0.0 <= conf.deadzone < 0.5 or not 0.0 <= conf.expo <= 1.0:
         raise ValueError("deadzone must be 0..0.5 and expo 0..1")
