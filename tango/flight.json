@@ -1,6 +1,8 @@
 {
   "pursuer": "127.0.0.1:47014",
   "breakout": 0.25,
+  "deadzone": 0.03,
+  "expo": 0.0,
   "sticks": {
     "roll": {"axis": 0},
     "pitch": {"axis": 1, "invert": true},
